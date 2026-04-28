@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Registro Académico</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    label { display: block; margin: 8px 0 4px; }
+    input, select, button { padding: 6px; width: 100%; max-width: 320px; }
+    .grid { display: grid; gap: 10px; max-width: 700px; }
+    .card { border: 1px solid #ccc; padding: 12px; border-radius: 6px; margin-bottom: 10px; }
+    .hidden { display: none; }
+    .delete-btn { background-color: #f44336; color: white; border: none; cursor: pointer; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Registro Académico</h1>
+
+  <div class="grid">
+    <label for="tipo">Tipo de usuario</label>
+    <select id="tipo">
+      <option value="Alumno">Alumno</option>
+      <option value="Docente">Docente</option>
+    </select>
+
+    <label for="nombre">Nombre</label>
+    <input id="nombre" type="text" placeholder="Nombre completo" />
+
+    <label for="email">Email</label>
+    <input id="email" type="email" placeholder="Correo electrónico" />
+
+    <div id="alumnoFields">
+      <label for="materiasAlumno">Materias (separadas por coma)</label>
+      <input id="materiasAlumno" type="text" placeholder="Matemáticas, Física" />
+      <label for="calificaciones">Calificaciones (separadas por coma)</label>
+      <input id="calificaciones" type="text" placeholder="8, 9.5, 7" />
+    </div>
+
+    <div id="docenteFields" class="hidden">
+      <label for="materiasDocente">Materias impartidas (separadas por coma)</label>
+      <input id="materiasDocente" type="text" placeholder="Historia, Geografía" />
+    </div>
+
+    <button id="guardarBtn">Registrar usuario</button>
+  </div>
+
+  <h2>Lista de usuarios</h2>
+  <div id="lista"></div>
+
+  <script>
+    class Usuario {
+      constructor(nombre, email) {
+        this.nombre = nombre;
+        this.email = email;
+      }
+      getTipo() {
+        return 'Usuario';
+      }
+      getResumen() {
+        return {
+          nombre: this.nombre,
+          email: this.email,
+          tipo: this.getTipo()
+        };
+      }
+    }
+
+    class Alumno extends Usuario {
+      constructor(nombre, email, materias, calificaciones) {
+        super(nombre, email);
+        this.materias = materias;
+        this.calificaciones = calificaciones;
+      }
+      getTipo() {
+        return 'Alumno';
+      }
+      promedio() {
+        if (!this.calificaciones.length) return 0;
+        const suma = this.calificaciones.reduce((acc, n) => acc + n, 0);
+        return (suma / this.calificaciones.length).toFixed(2);
+      }
+      getResumen() {
+        return {
+          ...super.getResumen(),
+          materias: this.materias,
+          calificaciones: this.calificaciones,
+          promedio: this.promedio()
+        };
+      }
+    }
+
+    class Docente extends Usuario {
+      constructor(nombre, email, materiasImpartidas) {
+        super(nombre, email);
+        this.materiasImpartidas = materiasImpartidas;
+      }
+      getTipo() {
+        return 'Docente';
+      }
+      getResumen() {
+        return {
+          ...super.getResumen(),
+          materiasImpartidas: this.materiasImpartidas
+        };
+      }
+    }
+
+    const STORAGE_KEY = 'registroAcademico';
+    const tipoEl = document.getElementById('tipo');
+    const nombreEl = document.getElementById('nombre');
+    const emailEl = document.getElementById('email');
+    const materiasAlumnoEl = document.getElementById('materiasAlumno');
+    const calificacionesEl = document.getElementById('calificaciones');
+    const materiasDocenteEl = document.getElementById('materiasDocente');
+    const alumnoFields = document.getElementById('alumnoFields');
+    const docenteFields = document.getElementById('docenteFields');
+    const listaEl = document.getElementById('lista');
+    const guardarBtn = document.getElementById('guardarBtn');
+
+    function mostrarCamposSegunTipo() {
+      if (tipoEl.value === 'Alumno') {
+        alumnoFields.classList.remove('hidden');
+        docenteFields.classList.add('hidden');
+      } else {
+        alumnoFields.classList.add('hidden');
+        docenteFields.classList.remove('hidden');
+      }
+    }
+
+    function leerRegistro() {
+      const datos = localStorage.getItem(STORAGE_KEY);
+      return datos ? JSON.parse(datos) : [];
+    }
+
+    function guardarRegistro(registro) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(registro));
+    }
+
+    function crearUsuarioDesdeFormulario() {
+      const nombre = nombreEl.value.trim();
+      const email = emailEl.value.trim();
+      if (!nombre || !email) return null;
+
+      if (tipoEl.value === 'Alumno') {
+        const materias = materiasAlumnoEl.value
+          .split(',')
+          .map(m => m.trim())
+          .filter(Boolean);
+        const calificaciones = calificacionesEl.value
+          .split(',')
+          .map(x => parseFloat(x))
+          .filter(n => !isNaN(n));
+        return new Alumno(nombre, email, materias, calificaciones);
+      }
+
+      const materiasImpartidas = materiasDocenteEl.value
+        .split(',')
+        .map(m => m.trim())
+        .filter(Boolean);
+      return new Docente(nombre, email, materiasImpartidas);
+    }
+
+    function limpiarFormulario() {
+      nombreEl.value = '';
+      emailEl.value = '';
+      materiasAlumnoEl.value = '';
+      calificacionesEl.value = '';
+      materiasDocenteEl.value = '';
+    }
+
+    function renderizarLista() {
+      const registro = leerRegistro();
+      listaEl.innerHTML = '';
+      if (!registro.length) {
+        listaEl.textContent = 'No hay usuarios registrados.';
+        return;
+      }
+
+      registro.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const titulo = document.createElement('strong');
+        titulo.textContent = `${item.tipo}: ${item.nombre}`;
+        card.appendChild(titulo);
+
+        const datos = document.createElement('div');
+        datos.innerHTML = `
+          <p>Email: ${item.email}</p>
+          ${item.tipo === 'Alumno'
+            ? `<p>Materias: ${item.materias.join(', ') || 'Ninguna'}</p>
+               <p>Calificaciones: ${item.calificaciones.join(', ') || 'Ninguna'}</p>
+               <p>Promedio: ${item.promedio}</p>`
+            : `<p>Materias impartidas: ${item.materiasImpartidas.join(', ') || 'Ninguna'}</p>`
+          }
+        `;
+        card.appendChild(datos);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Eliminar';
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.addEventListener('click', () => {
+          registro.splice(index, 1);
+          guardarRegistro(registro);
+          renderizarLista();
+        });
+        card.appendChild(deleteBtn);
+
+        listaEl.appendChild(card);
+      });
+    }
+
+    guardarBtn.addEventListener('click', () => {
+      const usuario = crearUsuarioDesdeFormulario();
+      if (!usuario) {
+        alert('Complete nombre y email.');
+        return;
+      }
+      const registro = leerRegistro();
+      registro.push(usuario.getResumen());
+      guardarRegistro(registro);
+      limpiarFormulario();
+      renderizarLista();
+    });
+
+    tipoEl.addEventListener('change', mostrarCamposSegunTipo);
+
+    mostrarCamposSegunTipo();
+    renderizarLista();
+  </script>
+</body>
+</html>
